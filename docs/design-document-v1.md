@@ -62,31 +62,85 @@ Authentication and session-management details will be finalised after client con
 - Company and outlet boundaries must be enforced by the backend.
 - Unauthorised requests must be rejected.
 
-## 6. Exclusions from This First Slice
+## 6. Proposed Data Model
 
-The following features are outside the scope of this initial design:
+The system will use PostgreSQL with Prisma.
 
-- Menu and modifier management
-- Order creation and management
-- Kitchen and bar display screens
-- Payment processing
-- Reports and day summaries
-- Menu imports
+The main entities will be:
 
-These features will be covered in later design stages.
+1. Company – company ID, name and status.
+2. Outlet – outlet ID, company ID, name, address and status.
+3. User – user ID, name, email, password hash and status.
+4. UserOutletAccess – user ID, outlet ID and role.
+5. MenuItem – item ID, code, name, category and preparation station.
+6. OutletItem – item ID, outlet ID, price and availability.
+7. ModifierGroup – group ID and group name.
+8. ModifierOption – option ID, group ID, name and additional price.
+9. ItemModifierGroup – connects menu items with their available modifier groups.
+10. MenuImportJob – import ID, status and processing details.
+11. MenuImportRow – source row, processing result and error or correction details.
 
-## 7. Client Confirmations Required
+Relationships:
+- One company can have multiple outlets.
+- Each outlet belongs to one company.
+- Staff access is linked to an outlet through UserOutletAccess.
+- Menu items can have outlet-specific prices and availability.
+- Menu items can have multiple modifier groups and options.
 
-1. Who should have permission to create and manage company records?
-2. Who should be allowed to create and manage outlets?
-3. Which staff roles and permissions are required for the initial login?
-4. Can a staff member access more than one outlet?
-5. What process should be used to create staff accounts and issue login credentials?
+All company-specific records will be isolated. Inactive records will be retained rather than permanently deleted.
 
-## 8. Approval Request
+The five first-slice design assumptions remain pending client approval.
 
-Please review the proposed first-slice design and confirm whether it meets your expectations.
+## 7. Menu File Loading Approach
 
-Written approval is requested before development proceeds beyond this initial slice.
+Source file: KC_ITEMS_MODIFIERS_10DEC.xlsx
 
-**Approval Status: Pending**
+The file contains:
+- ITEMS sheet: 83 rows.
+- MODIFIERS sheet: 420 rows.
+- Read me note.
+
+Proposed process:
+
+1. Upload the Excel file through the menu import API.
+2. Create a background import job using BullMQ.
+3. Read and validate both sheets.
+4. Check duplicate codes, missing prices, inconsistent names, modifier assignments and unclear allergen information.
+5. Apply only client-approved corrections and standardisation rules.
+6. Save valid records in PostgreSQL.
+7. Generate a row-by-row report showing loaded, corrected, rejected or pending rows.
+8. Prevent duplicate records when the same file is imported again.
+
+No menu data will be loaded until the client approves the proposed handling rules.
+
+## 8. Measurable Targets
+
+Based on BRD Sections 10, 11 and 12:
+
+1. Support the expected peak of 3 orders per minute at Koregaon Park.
+2. Support approximately 1,400 orders per day.
+3. Support up to 50 staff logged in simultaneously.
+4. After a 2-minute Wi-Fi disconnection, all paid drinks must appear on the bar screen after reconnection.
+5. After a 2-minute Wi-Fi disconnection, all drinks paid for during that period must appear after reconnection.
+6. Allergen information must use verified data. Unverified allergen information must not be presented as safe.
+7. Menu import must account for all 83 item rows and 420 modifier rows.
+8. Re-importing the same file must not create duplicates.
+9. Users from another company must not access Kettle & Crumb records.
+10. Passwords must never be stored in readable form.
+11. Backup restoration must be demonstrated successfully.
+
+## 9. Project Risks and Mitigation
+
+1. Incorrect allergen information: Use verified client-approved allergen data and flag unclear entries.
+2. Inconsistent menu data: Validate every row and produce an import report.
+3. Duplicate imports: Use unique identifiers and idempotent import processing.
+4. Unclear client decisions: Keep assumptions pending until written confirmation.
+5. Network interruptions: Provide reconnection and synchronisation handling.
+6. Unauthorised access: Enforce authentication, role permissions and company-level data isolation on the server.
+7. Scope changes: Obtain written approval before implementing changes beyond the approved scope.
+
+## 10. Approval Status
+
+This document describes the proposed design. Company management, outlet management, staff roles and menu handling assumptions remain subject to client confirmation.
+
+No development beyond the first slice will begin until written approval is received from the client.
